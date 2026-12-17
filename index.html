@@ -189,10 +189,30 @@
     }
 
     const credentialStore = new AdbWebCredentialStore("ProStrike");
+    let activeAdb = null;
+    let activeConnection = null;
+
+    async function closeActive() {
+      if (activeAdb) {
+        try { await activeAdb.close(); } catch {}
+        activeAdb = null;
+      }
+      if (activeConnection) {
+        try { await activeConnection.readable.cancel(); } catch {}
+        try { await activeConnection.writable.close(); } catch {}
+        activeConnection = null;
+      }
+    }
+
+    window.addEventListener("beforeunload", () => {
+      closeActive();
+    });
 
     async function withAdb(fn) {
       const manager = AdbDaemonWebUsbDeviceManager.BROWSER;
       if (!manager) throw new Error("WebUSB is unavailable in this browser.");
+
+      await closeActive();
 
       setStatus("info", "Select your Android phone in the browser popup...");
       const device = await manager.requestDevice();
@@ -202,22 +222,43 @@
       }
 
       log(`Selected device: ${device.name || "Android Device"} (${device.serial})`);
-      setStatus("info", "Connecting over USB... If prompted on phone, tap 'Allow USB debugging'.");
+      setStatus("info", "Claiming USB interface...");
 
+      log("Opening USB interface...");
       const connection = await device.connect();
-      const transport = await AdbDaemonTransport.authenticate({
-        serial: device.serial,
-        connection,
-        credentialStore,
-      });
-      const adb = new Adb(transport);
+      activeConnection = connection;
+
       try {
+        await device.raw.clearHalt("in", connection.inEndpoint.endpointNumber);
+        await device.raw.clearHalt("out", connection.outEndpoint.endpointNumber);
+      } catch {}
+
+      log("USB interface claimed. Starting ADB handshake (check phone for 'Allow USB debugging' popup)...");
+      setStatus("info", "Waiting for phone handshake... Unlock phone and tap 'Allow USB debugging' if prompted.");
+
+      const slowTimer = setTimeout(() => {
+        log("Still waiting for phone response...");
+        setStatus(
+          "warn",
+          "Waiting for phone... If no popup appears on your phone: (1) Switch USB mode to 'Transfer files', (2) Unplug & replug the USB cable once, and (3) Keep the phone screen unlocked."
+        );
+      }, 6000);
+
+      let adb = null;
+      try {
+        const transport = await AdbDaemonTransport.authenticate({
+          serial: device.serial,
+          connection,
+          credentialStore,
+        });
+        clearTimeout(slowTimer);
+        adb = new Adb(transport);
+        activeAdb = adb;
         log(`Authenticated with ${device.serial}.`);
         await fn(adb);
       } finally {
-        try {
-          await adb.close();
-        } catch {}
+        clearTimeout(slowTimer);
+        await closeActive();
       }
     }
 
