@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ProStrike Web Activator (No Download)</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0f1117;
+      --card: #181b24;
+      --border: #2a3040;
+      --text: #eef1f7;
+      --muted: #9aa4b8;
+      --accent: #4f8cff;
+      --accent-hover: #3b78eb;
+      --ok: #4caf50;
+      --err: #ef5350;
+      --warn: #ffb74d;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      padding: 28px 16px;
+    }
+    .wrap {
+      width: 100%;
+      max-width: 640px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 22px;
+    }
+    p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      border: 1px solid var(--ok);
+      color: var(--ok);
+      margin-bottom: 10px;
+    }
+    ol {
+      margin: 10px 0 0;
+      padding-left: 20px;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.7;
+    }
+    ol b { color: var(--text); }
+    .actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 16px;
+    }
+    button {
+      border: none;
+      border-radius: 10px;
+      padding: 12px 18px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s ease, opacity 0.15s ease;
+    }
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+      flex: 1;
+      min-width: 220px;
+    }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+    .btn-secondary {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+    .btn-secondary:hover:not(:disabled) {
+      color: var(--text);
+      border-color: var(--muted);
+    }
+    .status-box {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #12151d;
+      font-size: 13px;
+      line-height: 1.5;
+      display: none;
+    }
+    .status-box.ok { border-color: var(--ok); color: #a5d6a7; display: block; }
+    .status-box.err { border-color: var(--err); color: #ef9a9a; display: block; }
+    .status-box.info { border-color: var(--accent); color: #bbdefb; display: block; }
+    .status-box.warn { border-color: var(--warn); color: #ffe0b2; display: block; }
+    pre {
+      margin: 12px 0 0;
+      padding: 12px;
+      border-radius: 10px;
+      background: #0b0d12;
+      border: 1px solid var(--border);
+      color: #cbd5e1;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      max-height: 220px;
+      overflow: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <div class="badge">Zero Download · No .exe / .bat · Runs in Browser</div>
+      <h1>ProStrike WebUSB Activator</h1>
+      <p>
+        Activate the ProStrike input daemon directly from Chrome or Microsoft Edge over USB —
+        no Android Studio, no terminal commands, and nothing to download on your PC.
+      </p>
+      <ol>
+        <li>Install <b>ProStrike</b> on your Android phone.</li>
+        <li>Enable <b>Developer Options → USB Debugging</b> on your phone.</li>
+        <li>Plug your phone into this PC using a USB data cable (switch USB mode to <b>File Transfer / MTP</b> if prompted).</li>
+        <li>Click <b>Connect Phone &amp; Activate</b> below and tap <b>Allow</b> on your phone's USB debugging popup.</li>
+      </ol>
+
+      <div class="actions">
+        <button id="activateBtn" class="btn-primary">Connect Phone &amp; Activate Daemon</button>
+        <button id="stopBtn" class="btn-secondary">Stop Daemon</button>
+      </div>
+
+      <div id="statusBox" class="status-box"></div>
+      <pre id="logBox">Ready. Click "Connect Phone &amp; Activate Daemon" to begin.</pre>
+    </div>
+  </div>
+
+  <script type="module">
+    import { AdbDaemonWebUsbDevice, AdbDaemonWebUsbDeviceManager } from "https://esm.sh/@yume-chan/adb-daemon-webusb@2.3.2";
+    import { Adb, AdbDaemonTransport } from "https://esm.sh/@yume-chan/adb@2.6.4";
+    import AdbWebCredentialStore from "https://esm.sh/@yume-chan/adb-credential-web@2.1.0";
+
+    const activateBtn = document.getElementById("activateBtn");
+    const stopBtn = document.getElementById("stopBtn");
+    const statusBox = document.getElementById("statusBox");
+    const logBox = document.getElementById("logBox");
+
+    function setStatus(kind, msg) {
+      statusBox.className = `status-box ${kind}`;
+      statusBox.textContent = msg;
+    }
+
+    function log(msg) {
+      const ts = new Date().toLocaleTimeString();
+      logBox.textContent += `\n[${ts}] ${msg}`;
+      logBox.scrollTop = logBox.scrollHeight;
+    }
+
+    if (!AdbDaemonWebUsbDeviceManager.BROWSER) {
+      activateBtn.disabled = true;
+      stopBtn.disabled = true;
+      setStatus("err", "WebUSB is not supported in this browser. Please open this page in Google Chrome or Microsoft Edge.");
+    }
+
+    const credentialStore = new AdbWebCredentialStore("ProStrike");
+
+    async function withAdb(fn) {
+      const manager = AdbDaemonWebUsbDeviceManager.BROWSER;
+      if (!manager) throw new Error("WebUSB is unavailable in this browser.");
+
+      setStatus("info", "Select your Android phone in the browser popup...");
+      const device = await manager.requestDevice();
+      if (!device) {
+        setStatus("warn", "No phone selected. Make sure USB Debugging is ON and the cable supports data.");
+        return;
+      }
+
+      log(`Selected device: ${device.name || "Android Device"} (${device.serial})`);
+      setStatus("info", "Connecting over USB... If prompted on phone, tap 'Allow USB debugging'.");
+
+      const connection = await device.connect();
+      const transport = await AdbDaemonTransport.authenticate({
+        serial: device.serial,
+        connection,
+        credentialStore,
+      });
+      const adb = new Adb(transport);
+      try {
+        log(`Authenticated with ${device.serial}.`);
+        await fn(adb);
+      } finally {
+        try {
+          await adb.close();
+        } catch {}
+      }
+    }
+
+    async function runShell(adb, script) {
+      const safe = script.replace(/'/g, "'\\''");
+      return await adb.subprocess.noneProtocol.spawnWaitText([`sh -c '${safe}'`]);
+    }
+
+    activateBtn.addEventListener("click", async () => {
+      activateBtn.disabled = true;
+      stopBtn.disabled = true;
+      logBox.textContent = "Starting activation...";
+
+      try {
+        await withAdb(async (adb) => {
+          setStatus("info", "Locating bundled ProStrike daemon on phone...");
+          const findScript = `
+            LIB_DIR=$(dumpsys package com.zack.prostrike 2>/dev/null | grep -m1 "nativeLibraryDir=" | cut -d= -f2 | tr -d "\\r")
+            DAEMON=""
+            for p in "$LIB_DIR/arm64/libprostrike_daemon.so" "$LIB_DIR/arm/libprostrike_daemon.so" "$LIB_DIR/libprostrike_daemon.so"; do
+              if [ -f "$p" ]; then DAEMON="$p"; break; fi
+            done
+            if [ -z "$DAEMON" ] && [ -n "$LIB_DIR" ]; then
+              DAEMON=$(find "$LIB_DIR" -name libprostrike_daemon.so 2>/dev/null | head -n1)
+            fi
+            if [ -z "$DAEMON" ]; then
+              APK=$(pm path com.zack.prostrike 2>/dev/null | head -n1 | cut -d: -f2 | tr -d "\\r")
+              if [ -n "$APK" ]; then
+                APP_DIR=$(dirname "$APK")
+                DAEMON=$(find "$APP_DIR/lib" -name libprostrike_daemon.so 2>/dev/null | head -n1)
+              fi
+            fi
+            if [ -z "$DAEMON" ] || [ ! -f "$DAEMON" ]; then
+              echo "ERR:NOT_FOUND"
+              exit 1
+            fi
+            echo "FOUND:$DAEMON"
+            pkill -f "/data/local/tmp/keymapper_daemon" 2>/dev/null || true
+            cp "$DAEMON" /data/local/tmp/keymapper_daemon &&
+            chmod 755 /data/local/tmp/keymapper_daemon &&
+            setsid /data/local/tmp/keymapper_daemon >/dev/null 2>&1 </dev/null &
+            sleep 0.6
+            if pidof keymapper_daemon >/dev/null 2>&1 || (ps -A 2>/dev/null || ps) | grep -q "[/]data/local/tmp/keymapper_daemon"; then
+              echo "OK:RUNNING"
+            else
+              echo "ERR:START_FAILED"
+              exit 2
+            fi
+          `;
+          const out = await runShell(adb, findScript);
+          log(out.trim() || "(no output)");
+
+          if (out.includes("ERR:NOT_FOUND")) {
+            setStatus("err", "ProStrike app not found on phone. Install ProStrike APK first, then try again.");
+          } else if (out.includes("OK:RUNNING")) {
+            setStatus("ok", "ProStrike Daemon Activated! Open ProStrike on your phone and tap 'Check & Connect' (you can unplug USB now).");
+          } else {
+            setStatus("warn", "Command finished, check ProStrike app and tap 'Check & Connect'.");
+          }
+        });
+      } catch (err) {
+        const msg = err?.message || String(err);
+        log(`Error: ${msg}`);
+        if (err instanceof AdbDaemonWebUsbDevice.DeviceBusyError || msg.includes("already in used") || msg.includes("busy")) {
+          setStatus(
+            "err",
+            "USB interface is busy (another ADB program on this PC is holding it). If you have Android Studio/adb running, run 'adb kill-server' once and retry."
+          );
+        } else {
+          setStatus("err", `Activation failed: ${msg}`);
+        }
+      } finally {
+        activateBtn.disabled = false;
+        stopBtn.disabled = false;
+      }
+    });
+
+    stopBtn.addEventListener("click", async () => {
+      activateBtn.disabled = true;
+      stopBtn.disabled = true;
+      logBox.textContent = "Stopping daemon...";
+
+      try {
+        await withAdb(async (adb) => {
+          const out = await runShell(adb, "pkill -f keymapper_daemon 2>/dev/null || true; rm -f /data/local/tmp/keymapper_daemon; echo STOPPED");
+          log(out.trim());
+          setStatus("ok", "Daemon stopped and /data/local/tmp/keymapper_daemon removed.");
+        });
+      } catch (err) {
+        const msg = err?.message || String(err);
+        log(`Error: ${msg}`);
+        setStatus("err", `Failed to stop daemon: ${msg}`);
+      } finally {
+        activateBtn.disabled = false;
+        stopBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
