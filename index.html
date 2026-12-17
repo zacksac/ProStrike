@@ -29,29 +29,10 @@
       justify-content: center;
       padding: 28px 16px;
     }
-    .wrap {
-      width: 100%;
-      max-width: 640px;
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-    }
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 20px;
-    }
-    h1 {
-      margin: 0 0 6px;
-      font-size: 22px;
-    }
-    p {
-      margin: 0;
-      color: var(--muted);
-      font-size: 14px;
-      line-height: 1.5;
-    }
+    .wrap { width: 100%; max-width: 640px; display: flex; flex-direction: column; gap: 16px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 20px; }
+    h1 { margin: 0 0 6px; font-size: 22px; }
+    p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
     .badge {
       display: inline-block;
       padding: 3px 10px;
@@ -62,20 +43,9 @@
       color: var(--ok);
       margin-bottom: 10px;
     }
-    ol {
-      margin: 10px 0 0;
-      padding-left: 20px;
-      color: var(--muted);
-      font-size: 14px;
-      line-height: 1.7;
-    }
+    ol { margin: 10px 0 0; padding-left: 20px; color: var(--muted); font-size: 14px; line-height: 1.7; }
     ol b { color: var(--text); }
-    .actions {
-      display: flex;
-      gap: 10px;
-      flex-wrap: wrap;
-      margin-top: 16px;
-    }
+    .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
     button {
       border: none;
       border-radius: 10px;
@@ -85,26 +55,11 @@
       cursor: pointer;
       transition: background 0.15s ease, opacity 0.15s ease;
     }
-    button:disabled {
-      opacity: 0.55;
-      cursor: not-allowed;
-    }
-    .btn-primary {
-      background: var(--accent);
-      color: #fff;
-      flex: 1;
-      min-width: 220px;
-    }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary { background: var(--accent); color: #fff; flex: 1; min-width: 220px; }
     .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
-    .btn-secondary {
-      background: transparent;
-      color: var(--muted);
-      border: 1px solid var(--border);
-    }
-    .btn-secondary:hover:not(:disabled) {
-      color: var(--text);
-      border-color: var(--muted);
-    }
+    .btn-secondary { background: transparent; color: var(--muted); border: 1px solid var(--border); }
+    .btn-secondary:hover:not(:disabled) { color: var(--text); border-color: var(--muted); }
     .status-box {
       margin-top: 14px;
       padding: 12px 14px;
@@ -226,7 +181,6 @@
 
       log("Opening USB interface...");
       const connection = await device.connect();
-      activeConnection = connection;
 
       const cmdName = (cmd) => {
         switch (cmd) {
@@ -269,6 +223,8 @@
           }
         })
       };
+      // Track the wrapper: the raw readable is locked by pipeThrough
+      activeConnection = loggedConnection;
 
       log("USB interface claimed. Sending ADB CNXN...");
       setStatus("info", "Sending ADB handshake to phone...");
@@ -320,6 +276,7 @@
       try {
         await withAdb(async (adb) => {
           setStatus("info", "Locating bundled ProStrike daemon on phone...");
+          // Do not use "pkill -f" here: it would match this script's own shell
           const findScript = `
             LIB_DIR=$(dumpsys package com.zack.prostrike 2>/dev/null | grep -m1 "nativeLibraryDir=" | cut -d= -f2 | tr -d "\\r")
             DAEMON=""
@@ -341,9 +298,9 @@
               exit 1
             fi
             echo "FOUND:$DAEMON"
-            pkill -f "/data/local/tmp/keymapper_daemon" 2>/dev/null || true
-            cp "$DAEMON" /data/local/tmp/keymapper_daemon &&
-            chmod 755 /data/local/tmp/keymapper_daemon &&
+            kill $(pidof keymapper_daemon) 2>/dev/null
+            cp "$DAEMON" /data/local/tmp/keymapper_daemon || { echo "ERR:COPY_FAILED"; exit 2; }
+            chmod 755 /data/local/tmp/keymapper_daemon
             setsid /data/local/tmp/keymapper_daemon >/dev/null 2>&1 </dev/null &
             sleep 0.6
             if pidof keymapper_daemon >/dev/null 2>&1 || (ps -A 2>/dev/null || ps) | grep -q "[/]data/local/tmp/keymapper_daemon"; then
@@ -361,7 +318,7 @@
           } else if (out.includes("OK:RUNNING")) {
             setStatus("ok", "ProStrike Daemon Activated! Open ProStrike on your phone and tap 'Check & Connect' (you can unplug USB now).");
           } else {
-            setStatus("warn", "Command finished, check ProStrike app and tap 'Check & Connect'.");
+            setStatus("err", "The daemon did not start. See the log below for details.");
           }
         });
       } catch (err) {
@@ -388,9 +345,13 @@
 
       try {
         await withAdb(async (adb) => {
-          const out = await runShell(adb, "pkill -f keymapper_daemon 2>/dev/null || true; rm -f /data/local/tmp/keymapper_daemon; echo STOPPED");
+          const out = await runShell(adb, "kill $(pidof keymapper_daemon) 2>/dev/null; rm -f /data/local/tmp/keymapper_daemon; echo STOPPED");
           log(out.trim());
-          setStatus("ok", "Daemon stopped and /data/local/tmp/keymapper_daemon removed.");
+          if (out.includes("STOPPED")) {
+            setStatus("ok", "Daemon stopped and /data/local/tmp/keymapper_daemon removed.");
+          } else {
+            setStatus("err", "Stop command did not finish. See the log below.");
+          }
         });
       } catch (err) {
         const msg = err?.message || String(err);
