@@ -228,27 +228,72 @@
       const connection = await device.connect();
       activeConnection = connection;
 
-      try {
-        await device.raw.clearHalt("in", connection.inEndpoint.endpointNumber);
-        await device.raw.clearHalt("out", connection.outEndpoint.endpointNumber);
-      } catch {}
+      const cmdName = (cmd) => {
+        switch (cmd) {
+          case 0x4e584e43: return "CNXN";
+          case 0x48545541: return "AUTH";
+          case 0x4e45504f: return "OPEN";
+          case 0x59414b4f: return "OKAY";
+          case 0x45534c43: return "CLSE";
+          case 0x45545257: return "WRTE";
+          default: return "0x" + (cmd >>> 0).toString(16);
+        }
+      };
 
-      log("USB interface claimed. Starting ADB handshake (check phone for 'Allow USB debugging' popup)...");
-      setStatus("info", "Waiting for phone handshake... Unlock phone and tap 'Allow USB debugging' if prompted.");
+      let packetCountRx = 0;
+      const rawWriter = connection.writable.getWriter();
+      const loggedConnection = {
+        readable: connection.readable.pipeThrough(new TransformStream({
+          transform(packet, controller) {
+            packetCountRx++;
+            log(`RX ${cmdName(packet.command)} (arg0=${packet.arg0}, len=${packet.payload?.length ?? 0})`);
+            if (packet.command === 0x48545541) {
+              setStatus("warn", "Check your phone screen now and tap 'Allow USB debugging'!");
+            }
+            controller.enqueue(packet);
+          }
+        })),
+        writable: new WritableStream({
+          async write(packet) {
+            const inner = packet?.value ?? packet;
+            log(`TX ${cmdName(inner.command)} (arg0=${inner.arg0}, len=${inner.payload?.length ?? 0})`);
+            await rawWriter.write(packet);
+          },
+          close() {
+            rawWriter.releaseLock();
+            return connection.writable.close();
+          },
+          abort(r) {
+            rawWriter.releaseLock();
+            return connection.writable.abort(r);
+          }
+        })
+      };
+
+      log("USB interface claimed. Sending ADB CNXN...");
+      setStatus("info", "Sending ADB handshake to phone...");
 
       const slowTimer = setTimeout(() => {
-        log("Still waiting for phone response...");
-        setStatus(
-          "warn",
-          "Waiting for phone... If no popup appears on your phone: (1) Switch USB mode to 'Transfer files', (2) Unplug & replug the USB cable once, and (3) Keep the phone screen unlocked."
-        );
+        if (packetCountRx === 0) {
+          log("No packets received from phone after 6s.");
+          setStatus(
+            "warn",
+            "Phone has not replied over USB. On Honor/Huawei: (1) Open Developer Options → enable 'Allow ADB debugging in charge only mode', (2) Tap 'Revoke USB debugging authorizations', (3) Unplug & replug USB cable and retry."
+          );
+        } else {
+          log("Waiting for you to tap 'Allow' on your phone...");
+          setStatus(
+            "warn",
+            "Waiting for confirmation on phone: unlock phone and tap 'Allow USB debugging'!"
+          );
+        }
       }, 6000);
 
       let adb = null;
       try {
         const transport = await AdbDaemonTransport.authenticate({
           serial: device.serial,
-          connection,
+          connection: loggedConnection,
           credentialStore,
         });
         clearTimeout(slowTimer);
