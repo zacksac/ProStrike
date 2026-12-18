@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy Policy — ProStrike</title>
+  <link rel="icon" type="image/png" href="logo.png" />
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b0e14;
+      --card: #141924;
+      --inner: #1b2333;
+      --border: #2a3449;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #3b82f6;
+      --ok: #22c55e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      padding: 28px 16px;
+    }
+    .wrap {
+      width: 100%;
+      max-width: 720px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+    }
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+    .brand-logo {
+      width: 52px;
+      height: 52px;
+      border-radius: 12px;
+      flex-shrink: 0;
+      object-fit: cover;
+      border: 1px solid var(--border);
+    }
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      border: 1px solid var(--ok);
+      color: var(--ok);
+    }
+    h1 {
+      margin: 4px 0 0;
+      font-size: 22px;
+    }
+    h2 {
+      margin: 22px 0 8px;
+      font-size: 16px;
+      color: var(--text);
+    }
+    p, li {
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.65;
+    }
+    p { margin: 0 0 10px; }
+    ul {
+      margin: 6px 0 12px;
+      padding-left: 20px;
+    }
+    li { margin-bottom: 6px; }
+    b, strong { color: var(--text); }
+    code {
+      background: var(--inner);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 1px 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      color: #cbd5e1;
+    }
+    a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+    a:hover { text-decoration: underline; }
+    .meta {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 14px;
+    }
+    .footer {
+      margin-top: 20px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <div class="brand-row">
+        <img src="logo.png" alt="ProStrike Logo" class="brand-logo" />
+        <div>
+          <div class="badge">ProStrike &middot; Privacy Policy</div>
+          <h1>ProStrike Privacy Policy</h1>
+        </div>
+      </div>
+
+      <div class="meta">
+        <strong>Effective Date:</strong> December 18, 2026 &middot;
+        <strong>Package:</strong> <code>com.zack.prostrike</code>
+      </div>
+
+      <p>
+        <strong>ProStrike</strong> ("the App") and its companion web setup page
+        (<a href="index.html">ProStrike PC Setup</a>) map external mouse and keyboard inputs to
+        touch controls locally on your Android device. ProStrike does not operate its own user
+        accounts or personal-data servers. This policy explains what stays on your device and how
+        third-party advertising and billing services operate.
+      </p>
+
+      <h2>1. Information We Collect</h2>
+      <p>
+        The developer of ProStrike does <strong>not</strong> directly collect, store, or sell your
+        name, email address, contacts, or gameplay inputs, and does not run custom remote servers.
+        However, the App uses third-party Google services for <strong>advertising</strong> and
+        <strong>one-time in-app purchases</strong>, which may collect certain device and transaction
+        data as described below.
+      </p>
+
+      <h2>2. Advertising &amp; One-Time In-App Purchases</h2>
+      <ul>
+        <li>
+          <strong>Third-Party Ads (Google AdMob):</strong>
+          The free version of ProStrike displays advertisements. Advertising partners (such as Google
+          AdMob) may collect device identifiers (e.g., Android Advertising ID), IP address, coarse
+          location, app interaction data, and diagnostic information to serve, measure, and prevent
+          fraud in ads. You can manage or reset ad personalization in your device settings
+          (<strong>Settings &rarr; Google &rarr; Ads</strong>) or in any consent prompt shown in
+          your region. See
+          <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google's Privacy Policy</a>.
+        </li>
+        <li>
+          <strong>One-Time In-App Purchase (Google Play Billing):</strong>
+          ProStrike offers a one-time in-app purchase (for example, to remove ads or unlock Pro
+          features) processed securely through <strong>Google Play Billing</strong>. ProStrike does
+          not receive or store your credit card or payment details — Google Play handles all payment
+          processing and purchase verification. ProStrike only receives a purchase token/entitlement
+          status to unlock your purchase on your device and restore it after reinstalls.
+        </li>
+      </ul>
+
+      <h2>3. Local On-Device Storage</h2>
+      <p>
+        All app configuration stays strictly on your device inside private app storage
+        (<code>SharedPreferences</code>):
+      </p>
+      <ul>
+        <li>Your added game list (selected app names and package names).</li>
+        <li>Per-game touch control layouts, button coordinates, lock hotkey, and aim sensitivity settings.</li>
+        <li>Local cache of your one-time purchase entitlement state.</li>
+      </ul>
+      <p>
+        If Android Auto Backup is enabled on your phone, Android's system backup service may back up
+        these local preferences under your Google account according to your device settings. You can
+        delete all local data at any time by clearing the App's storage or uninstalling ProStrike.
+      </p>
+
+      <h2>4. Permissions &amp; Why They Are Used</h2>
+      <ul>
+        <li>
+          <strong>Display over other apps (<code>SYSTEM_ALERT_WINDOW</code>):</strong>
+          Used solely to render floating keymapping buttons, crosshairs, and control editors on top
+          of your selected games.
+        </li>
+        <li>
+          <strong>Usage Access (<code>PACKAGE_USAGE_STATS</code>, optional):</strong>
+          Checked locally on-device only to detect whether one of your added games is currently in the
+          foreground, so floating controls automatically appear inside games and hide when you return
+          to the Home screen or switch apps. Usage history is never logged or shared.
+        </li>
+        <li>
+          <strong>Query Installed Apps (<code>QUERY_ALL_PACKAGES</code>):</strong>
+          Used only inside the "+ Add Game" picker so you can choose which installed games to map
+          and launch. Your app list never leaves your phone.
+        </li>
+        <li>
+          <strong>Foreground Service (<code>FOREGROUND_SERVICE</code> / <code>FOREGROUND_SERVICE_SPECIAL_USE</code>):</strong>
+          Keeps the floating keymapping overlay active and responsive while a game is running.
+        </li>
+        <li>
+          <strong>Network Access (<code>INTERNET</code>):</strong>
+          Used for local loopback socket communication (<code>127.0.0.1</code>) between the
+          ProStrike app UI and ProStrike's local input-mapping engine on the same device, as well as
+          loading advertisements and verifying one-time purchases via Google Play Billing.
+        </li>
+        <li>
+          <strong>Shizuku Integration (optional):</strong>
+          If you choose the Wireless Debugging / Shizuku activation method, ProStrike communicates locally
+          with the installed Shizuku app (<code>moe.shizuku.privileged.api</code>) only when you tap
+          to start the local touch-mapping engine.
+        </li>
+      </ul>
+
+      <h2>5. Hardware Input Handling</h2>
+      <p>
+        Mouse movements and keyboard presses captured while playing are processed strictly in memory
+        on your device to translate your inputs into touch events for your active game. Keystrokes and
+        mouse inputs are never recorded, saved, or transmitted to any server or ad partner.
+      </p>
+
+      <h2>6. ProStrike PC Setup Web Page (WebUSB)</h2>
+      <p>
+        The optional browser setup page hosted on GitHub Pages runs entirely client-side inside
+        Google Chrome or Microsoft Edge using the browser's WebUSB API:
+      </p>
+      <ul>
+        <li>Commands are sent directly from your browser over USB to your connected phone.</li>
+        <li>ADB authentication keys generated by the browser are saved only in your browser's local storage (IndexedDB).</li>
+        <li>GitHub Pages itself may log standard HTTP web-hosting requests according to GitHub's privacy policy when loading static page assets.</li>
+      </ul>
+
+      <h2>7. Children's Privacy</h2>
+      <p>
+        ProStrike is not directed at children under 13 (or the minimum age required in your region),
+        and the developer does not knowingly collect personal information from children. If you
+        believe a child has provided personal data through third-party ad services, please contact us
+        or adjust device ad settings.
+      </p>
+
+      <h2>8. Changes to This Policy</h2>
+      <p>
+        If future updates introduce features that require additional permissions or data handling,
+        this Privacy Policy will be updated on this page with a new effective date.
+      </p>
+
+      <h2>9. Contact</h2>
+      <p>
+        If you have any questions about this Privacy Policy or ProStrike, please open an issue on the
+        project repository:
+        <a href="https://github.com/zacksac/ProStrike/issues" target="_blank" rel="noopener noreferrer">
+          github.com/zacksac/ProStrike/issues
+        </a>.
+      </p>
+
+      <div class="footer">
+        <span><a href="index.html">&larr; Back to ProStrike PC Setup</a></span>
+        <span>ProStrike &middot; Touch Keymapper</span>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
