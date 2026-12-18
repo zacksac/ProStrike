@@ -517,16 +517,26 @@
               exit 1
             fi
             echo "FOUND:$DAEMON"
-            pkill -f "/data/local/tmp/keymapper_daemon" 2>/dev/null || true
-            cp "$DAEMON" /data/local/tmp/keymapper_daemon &&
-            chmod 755 /data/local/tmp/keymapper_daemon &&
-            setsid /data/local/tmp/keymapper_daemon >/dev/null 2>&1 </dev/null &
+            for p in $(pidof keymapper_daemon 2>/dev/null); do
+              kill "$p" 2>/dev/null || true
+            done
+            sleep 0.2
+            rm -f /data/local/tmp/keymapper_daemon /data/local/tmp/keymapper_daemon.log
+            cp "$DAEMON" /data/local/tmp/keymapper_daemon 2>&1 || { echo "ERR:COPY_FAILED"; exit 2; }
+            chmod 755 /data/local/tmp/keymapper_daemon 2>&1 || { echo "ERR:CHMOD_FAILED"; exit 3; }
+            setsid /data/local/tmp/keymapper_daemon >/data/local/tmp/keymapper_daemon.log 2>&1 </dev/null &
             sleep 0.6
-            if pidof keymapper_daemon >/dev/null 2>&1 || (ps -A 2>/dev/null || ps) | grep -q "[/]data/local/tmp/keymapper_daemon"; then
-              echo "OK:RUNNING"
+            PID=""
+            for p in $(pidof keymapper_daemon 2>/dev/null); do
+              PID="$p"
+              break
+            done
+            if [ -n "$PID" ]; then
+              echo "OK:RUNNING:$PID"
             else
               echo "ERR:START_FAILED"
-              exit 2
+              cat /data/local/tmp/keymapper_daemon.log 2>/dev/null || true
+              exit 4
             fi
           `;
           const out = await runShell(adb, findScript);
@@ -536,6 +546,8 @@
             setStatus("err", "ProStrike app not found on phone. Install ProStrike APK first, then try again.");
           } else if (out.includes("OK:RUNNING")) {
             setStatus("ok", "ProStrike Daemon Activated! Open ProStrike on your phone and tap 'Check & Connect' (you can unplug USB now).");
+          } else if (out.includes("ERR:")) {
+            setStatus("err", "Daemon failed to start. See log below for details.");
           } else {
             setStatus("warn", "Command finished, check ProStrike app and tap 'Check & Connect'.");
           }
@@ -564,7 +576,10 @@
 
       try {
         await withAdb(async (adb) => {
-          const out = await runShell(adb, "pkill -f keymapper_daemon 2>/dev/null || true; rm -f /data/local/tmp/keymapper_daemon; echo STOPPED");
+          const out = await runShell(
+            adb,
+            "for p in $(pidof keymapper_daemon 2>/dev/null); do kill \"$p\" 2>/dev/null || true; done; rm -f /data/local/tmp/keymapper_daemon /data/local/tmp/keymapper_daemon.log; echo STOPPED"
+          );
           log(out.trim());
           setStatus("ok", "Daemon stopped and /data/local/tmp/keymapper_daemon removed.");
         });
