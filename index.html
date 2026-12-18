@@ -139,25 +139,25 @@
   <div class="wrap">
     <div class="card">
       <div class="badge">Zero Download · No .exe / .bat · Runs in Browser · v2</div>
-      <h1>ProStrike WebUSB Activator</h1>
+      <h1>ProStrike PC Setup</h1>
       <p>
-        Activate the ProStrike input daemon directly from Chrome or Microsoft Edge over USB —
-        no Android Studio, no terminal commands, and nothing to download on your PC.
+        Start the ProStrike keymapper directly from Google Chrome or Microsoft Edge over USB —
+        no Android Studio, no terminal commands, and nothing to download on your computer.
       </p>
       <ol>
         <li>Install <b>ProStrike</b> on your Android phone.</li>
         <li>Enable <b>Developer Options → USB Debugging</b> on your phone.</li>
-        <li>Plug your phone into this PC using a USB data cable (switch USB mode to <b>File Transfer / MTP</b> if prompted).</li>
-        <li>Click <b>Connect Phone &amp; Activate</b> below and tap <b>Allow</b> on your phone's USB debugging popup.</li>
+        <li>Plug your phone into this computer using a USB data cable (switch USB mode to <b>Transfer files</b> if prompted).</li>
+        <li>Click <b>Connect Phone &amp; Start Keymapper</b> below and tap <b>Allow</b> on your phone's USB debugging popup.</li>
       </ol>
 
       <div class="actions">
-        <button id="activateBtn" class="btn-primary">Connect Phone &amp; Activate Daemon</button>
-        <button id="stopBtn" class="btn-secondary">Stop Daemon</button>
+        <button id="activateBtn" class="btn-primary">Connect Phone &amp; Start Keymapper</button>
+        <button id="stopBtn" class="btn-secondary">Stop Keymapper</button>
       </div>
 
       <div id="statusBox" class="status-box"></div>
-      <pre id="logBox">Ready. Click "Connect Phone &amp; Activate Daemon" to begin.</pre>
+      <pre id="logBox">Ready. Click "Connect Phone &amp; Start Keymapper" to begin.</pre>
     </div>
   </div>
 
@@ -545,11 +545,11 @@
           if (out.includes("ERR:NOT_FOUND")) {
             setStatus("err", "ProStrike app not found on phone. Install ProStrike APK first, then try again.");
           } else if (out.includes("OK:RUNNING")) {
-            setStatus("ok", "ProStrike Daemon Activated! Open ProStrike on your phone and tap 'Check & Connect' (you can unplug USB now).");
+            setStatus("ok", "ProStrike Keymapper Started! Return to ProStrike on your phone (you can unplug USB now).");
           } else if (out.includes("ERR:")) {
-            setStatus("err", "Daemon failed to start. See log below for details.");
+            setStatus("err", "Keymapper failed to start. See log below for details.");
           } else {
-            setStatus("warn", "Command finished, check ProStrike app and tap 'Check & Connect'.");
+            setStatus("warn", "Setup finished — open ProStrike on your phone and tap 'Verify & Connect'.");
           }
         });
       } catch (err) {
@@ -561,7 +561,7 @@
             "USB interface is busy (another ADB program on this PC is holding it). If you have Android Studio/adb running, run 'adb kill-server' once and retry."
           );
         } else {
-          setStatus("err", `Activation failed: ${msg}`);
+          setStatus("err", `Setup failed: ${msg}`);
         }
       } finally {
         activateBtn.disabled = false;
@@ -572,7 +572,7 @@
     stopBtn.addEventListener("click", async () => {
       activateBtn.disabled = true;
       stopBtn.disabled = true;
-      logBox.textContent = "Stopping daemon...";
+      logBox.textContent = "Stopping keymapper...";
 
       try {
         await withAdb(async (adb) => {
@@ -581,7 +581,7 @@
             "for p in $(pidof keymapper_daemon 2>/dev/null); do kill \"$p\" 2>/dev/null || true; done; rm -f /data/local/tmp/keymapper_daemon /data/local/tmp/keymapper_daemon.log; echo STOPPED"
           );
           log(out.trim());
-          setStatus("ok", "Daemon stopped and /data/local/tmp/keymapper_daemon removed.");
+          setStatus("ok", "Keymapper stopped and temporary files removed.");
         });
       } catch (err) {
         const msg = err?.message || String(err);
