@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ProStrike Web Activator (No Download)</title>
+  <link rel="icon" type="image/png" href="logo.png" />
   <style>
     :root {
       color-scheme: dark;
@@ -42,8 +43,22 @@
       border-radius: 14px;
       padding: 20px;
     }
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 12px;
+    }
+    .brand-logo {
+      width: 54px;
+      height: 54px;
+      border-radius: 12px;
+      flex-shrink: 0;
+      object-fit: cover;
+      border: 1px solid var(--border);
+    }
     h1 {
-      margin: 0 0 6px;
+      margin: 4px 0 0;
       font-size: 22px;
     }
     p {
@@ -60,7 +75,6 @@
       font-weight: 700;
       border: 1px solid var(--ok);
       color: var(--ok);
-      margin-bottom: 10px;
     }
     ol {
       margin: 10px 0 0;
@@ -96,15 +110,6 @@
       min-width: 220px;
     }
     .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
-    .btn-secondary {
-      background: transparent;
-      color: var(--muted);
-      border: 1px solid var(--border);
-    }
-    .btn-secondary:hover:not(:disabled) {
-      color: var(--text);
-      border-color: var(--muted);
-    }
     .status-box {
       margin-top: 14px;
       padding: 12px 14px;
@@ -138,26 +143,30 @@
 <body>
   <div class="wrap">
     <div class="card">
-      <div class="badge">Zero Download · No .exe / .bat · Runs in Browser · v2</div>
-      <h1>ProStrike PC Setup</h1>
+      <div class="brand-row">
+        <img src="logo.png" alt="ProStrike Logo" class="brand-logo" />
+        <div>
+          <div class="badge">Zero Download · No .exe / .bat · Runs in Browser · v3</div>
+          <h1>ProStrike PC Setup</h1>
+        </div>
+      </div>
       <p>
-        Start the ProStrike keymapper directly from Google Chrome or Microsoft Edge over USB —
+        Activate the ProStrike app directly from Google Chrome or Microsoft Edge over USB —
         no Android Studio, no terminal commands, and nothing to download on your computer.
       </p>
       <ol>
         <li>Install <b>ProStrike</b> on your Android phone.</li>
         <li>Enable <b>Developer Options → USB Debugging</b> on your phone.</li>
-        <li>Plug your phone into this computer using a USB data cable (switch USB mode to <b>Transfer files</b> if prompted).</li>
-        <li>Click <b>Connect Phone &amp; Start Keymapper</b> below and tap <b>Allow</b> on your phone's USB debugging popup.</li>
+        <li><b>Plug your phone into this computer and set USB mode to File Transfer (MTP)</b> — if left on Charge Only, your phone may not respond.</li>
+        <li>Click <b>Connect Phone &amp; Activate App</b> below and tap <b>Allow</b> on your phone's USB debugging popup.</li>
       </ol>
 
       <div class="actions">
-        <button id="activateBtn" class="btn-primary">Connect Phone &amp; Start Keymapper</button>
-        <button id="stopBtn" class="btn-secondary">Stop Keymapper</button>
+        <button id="activateBtn" class="btn-primary">Connect Phone &amp; Activate App</button>
       </div>
 
       <div id="statusBox" class="status-box"></div>
-      <pre id="logBox">Ready. Click "Connect Phone &amp; Start Keymapper" to begin.</pre>
+      <pre id="logBox">Ready. Click "Connect Phone &amp; Activate App" to begin.</pre>
     </div>
   </div>
 
@@ -180,7 +189,6 @@
     import { EmptyUint8Array, Uint8ArrayExactReadable } from "https://esm.sh/@yume-chan/struct@2.3.2";
 
     const activateBtn = document.getElementById("activateBtn");
-    const stopBtn = document.getElementById("stopBtn");
     const statusBox = document.getElementById("statusBox");
     const logBox = document.getElementById("logBox");
 
@@ -197,7 +205,6 @@
 
     if (!AdbDaemonWebUsbDeviceManager.BROWSER) {
       activateBtn.disabled = true;
-      stopBtn.disabled = true;
       setStatus("err", "WebUSB is not supported in this browser. Please open this page in Google Chrome or Microsoft Edge.");
     }
 
@@ -490,7 +497,6 @@
 
     activateBtn.addEventListener("click", async () => {
       activateBtn.disabled = true;
-      stopBtn.disabled = true;
       logBox.textContent = "Starting activation...";
 
       try {
@@ -545,9 +551,9 @@
           if (out.includes("ERR:NOT_FOUND")) {
             setStatus("err", "ProStrike app not found on phone. Install ProStrike APK first, then try again.");
           } else if (out.includes("OK:RUNNING")) {
-            setStatus("ok", "ProStrike Keymapper Started! Return to ProStrike on your phone (you can unplug USB now).");
+            setStatus("ok", "ProStrike App Activated! Return to ProStrike on your phone (you can unplug USB now).");
           } else if (out.includes("ERR:")) {
-            setStatus("err", "Keymapper failed to start. See log below for details.");
+            setStatus("err", "App activation failed. See log below for details.");
           } else {
             setStatus("warn", "Setup finished — open ProStrike on your phone and tap 'Verify & Connect'.");
           }
@@ -565,31 +571,6 @@
         }
       } finally {
         activateBtn.disabled = false;
-        stopBtn.disabled = false;
-      }
-    });
-
-    stopBtn.addEventListener("click", async () => {
-      activateBtn.disabled = true;
-      stopBtn.disabled = true;
-      logBox.textContent = "Stopping keymapper...";
-
-      try {
-        await withAdb(async (adb) => {
-          const out = await runShell(
-            adb,
-            "for p in $(pidof keymapper_daemon 2>/dev/null); do kill \"$p\" 2>/dev/null || true; done; rm -f /data/local/tmp/keymapper_daemon /data/local/tmp/keymapper_daemon.log; echo STOPPED"
-          );
-          log(out.trim());
-          setStatus("ok", "Keymapper stopped and temporary files removed.");
-        });
-      } catch (err) {
-        const msg = err?.message || String(err);
-        log(`Error: ${msg}`);
-        setStatus("err", `Failed to stop daemon: ${msg}`);
-      } finally {
-        activateBtn.disabled = false;
-        stopBtn.disabled = false;
       }
     });
   </script>
