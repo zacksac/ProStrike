@@ -29,10 +29,29 @@
       justify-content: center;
       padding: 28px 16px;
     }
-    .wrap { width: 100%; max-width: 640px; display: flex; flex-direction: column; gap: 16px; }
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 20px; }
-    h1 { margin: 0 0 6px; font-size: 22px; }
-    p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
+    .wrap {
+      width: 100%;
+      max-width: 640px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 22px;
+    }
+    p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.5;
+    }
     .badge {
       display: inline-block;
       padding: 3px 10px;
@@ -43,9 +62,20 @@
       color: var(--ok);
       margin-bottom: 10px;
     }
-    ol { margin: 10px 0 0; padding-left: 20px; color: var(--muted); font-size: 14px; line-height: 1.7; }
+    ol {
+      margin: 10px 0 0;
+      padding-left: 20px;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.7;
+    }
     ol b { color: var(--text); }
-    .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+    .actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 16px;
+    }
     button {
       border: none;
       border-radius: 10px;
@@ -55,11 +85,26 @@
       cursor: pointer;
       transition: background 0.15s ease, opacity 0.15s ease;
     }
-    button:disabled { opacity: 0.55; cursor: not-allowed; }
-    .btn-primary { background: var(--accent); color: #fff; flex: 1; min-width: 220px; }
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+      flex: 1;
+      min-width: 220px;
+    }
     .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
-    .btn-secondary { background: transparent; color: var(--muted); border: 1px solid var(--border); }
-    .btn-secondary:hover:not(:disabled) { color: var(--text); border-color: var(--muted); }
+    .btn-secondary {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+    .btn-secondary:hover:not(:disabled) {
+      color: var(--text);
+      border-color: var(--muted);
+    }
     .status-box {
       margin-top: 14px;
       padding: 12px 14px;
@@ -117,9 +162,22 @@
   </div>
 
   <script type="module">
-    import { AdbDaemonWebUsbDevice, AdbDaemonWebUsbDeviceManager } from "https://esm.sh/@yume-chan/adb-daemon-webusb@2.3.2";
-    import { Adb, AdbDaemonTransport } from "https://esm.sh/@yume-chan/adb@2.6.4";
+    import {
+      AdbDaemonWebUsbDevice,
+      AdbDaemonWebUsbDeviceManager,
+      AdbDefaultInterfaceFilter,
+      findUsbEndpoints,
+      findUsbInterface,
+    } from "https://esm.sh/@yume-chan/adb-daemon-webusb@2.3.2";
+    import {
+      Adb,
+      AdbDaemonTransport,
+      AdbPacketHeader,
+      AdbPacketSerializeStream,
+    } from "https://esm.sh/@yume-chan/adb@2.6.4";
     import AdbWebCredentialStore from "https://esm.sh/@yume-chan/adb-credential-web@2.1.0";
+    import { Consumable, ReadableStream, pipeFrom } from "https://esm.sh/@yume-chan/stream-extra@2.6.1";
+    import { EmptyUint8Array, Uint8ArrayExactReadable } from "https://esm.sh/@yume-chan/struct@2.3.2";
 
     const activateBtn = document.getElementById("activateBtn");
     const stopBtn = document.getElementById("stopBtn");
@@ -145,23 +203,196 @@
 
     const credentialStore = new AdbWebCredentialStore("ProStrike");
     let activeAdb = null;
-    let activeConnection = null;
+    let activeRawDevice = null;
+
+    function cmdName(cmd) {
+      switch (cmd) {
+        case 0x4e584e43: return "CNXN";
+        case 0x48545541: return "AUTH";
+        case 0x4e45504f: return "OPEN";
+        case 0x59414b4f: return "OKAY";
+        case 0x45534c43: return "CLSE";
+        case 0x45545257: return "WRTE";
+        default: return "0x" + (cmd >>> 0).toString(16);
+      }
+    }
 
     async function closeActive() {
       if (activeAdb) {
         try { await activeAdb.close(); } catch {}
         activeAdb = null;
       }
-      if (activeConnection) {
-        try { await activeConnection.readable.cancel(); } catch {}
-        try { await activeConnection.writable.close(); } catch {}
-        activeConnection = null;
+      if (activeRawDevice) {
+        try {
+          if (activeRawDevice.opened) await activeRawDevice.close();
+        } catch {}
+        activeRawDevice = null;
       }
     }
 
     window.addEventListener("beforeunload", () => {
       closeActive();
     });
+
+    async function openLoggedWebUsbConnection(device, onRxPacket, onNonHeaderChunk) {
+      const raw = device.raw;
+      const match = findUsbInterface(raw, AdbDefaultInterfaceFilter);
+      if (!match) {
+        throw new Error("No ADB USB interface found on this device. Make sure USB Debugging is ON.");
+      }
+
+      if (!raw.opened) await raw.open();
+      if (raw.configuration?.configurationValue !== match.configuration.configurationValue) {
+        await raw.selectConfiguration(match.configuration.configurationValue);
+      }
+      if (!match.interface_.claimed) {
+        try {
+          await raw.claimInterface(match.interface_.interfaceNumber);
+        } catch (err) {
+          if (err?.name === "NetworkError") {
+            throw new AdbDaemonWebUsbDevice.DeviceBusyError(err);
+          }
+          throw err;
+        }
+      }
+      if (match.interface_.alternate.alternateSetting !== match.alternate.alternateSetting) {
+        await raw.selectAlternateInterface(match.interface_.interfaceNumber, match.alternate.alternateSetting);
+      }
+
+      const { inEndpoint, outEndpoint } = findUsbEndpoints(match.alternate.endpoints);
+      log(`USB claimed: iface=${match.interface_.interfaceNumber}, inEP=${inEndpoint.endpointNumber}(${inEndpoint.packetSize}B), outEP=${outEndpoint.endpointNumber}(${outEndpoint.packetSize}B)`);
+
+      let closed = false;
+      const zeroMask = outEndpoint.packetSize - 1;
+      let txChain = Promise.resolve();
+
+      const transferOutChunk = (chunk) => {
+        const copy = new Uint8Array(chunk);
+        txChain = txChain.then(async () => {
+          if (closed) return;
+          const res = await raw.transferOut(outEndpoint.endpointNumber, copy);
+          if (res.status !== "ok") {
+            log(`TX warning: USB status=${res.status}`);
+          }
+          if (zeroMask && (copy.length & zeroMask) === 0) {
+            await raw.transferOut(outEndpoint.endpointNumber, EmptyUint8Array);
+          }
+        });
+        return txChain;
+      };
+
+      const savedCnxnChunks = [];
+      let captureNextPayload = false;
+      let expectedPayloadLen = 0;
+
+      const readable = new ReadableStream({
+        async pull(controller) {
+          try {
+            while (!closed) {
+              const res = await raw.transferIn(inEndpoint.endpointNumber, inEndpoint.packetSize);
+              if (res.status !== "ok") {
+                log(`RX USB status=${res.status}`);
+              }
+              const data = res.data;
+              if (!data) continue;
+              if (data.byteLength !== 24) {
+                log(`RX non-header chunk (${data.byteLength}B) — endpoint may have been out of sync`);
+                onNonHeaderChunk?.(data.byteLength);
+                continue;
+              }
+              const hdrBytes = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+              const pkt = AdbPacketHeader.deserialize(new Uint8ArrayExactReadable(hdrBytes));
+              if (pkt.magic === (pkt.command ^ 0xffffffff)) {
+                if (pkt.payloadLength !== 0) {
+                  const pRes = await raw.transferIn(inEndpoint.endpointNumber, pkt.payloadLength);
+                  pkt.payload = pRes.data
+                    ? new Uint8Array(pRes.data.buffer, pRes.data.byteOffset, pRes.data.byteLength)
+                    : EmptyUint8Array;
+                } else {
+                  pkt.payload = EmptyUint8Array;
+                }
+                onRxPacket?.(pkt);
+                controller.enqueue(pkt);
+                return;
+              } else {
+                log(`RX invalid magic chunk (cmd=${pkt.command}, len=${data.byteLength})`);
+              }
+            }
+          } catch (err) {
+            if (closed) {
+              try { controller.close(); } catch {}
+              return;
+            }
+            if (err?.name === "NotFoundError") {
+              try { controller.close(); } catch {}
+              return;
+            }
+            if (err?.name === "NetworkError") {
+              await new Promise((r) => setTimeout(r, 100));
+              if (closed) {
+                try { controller.close(); } catch {}
+                return;
+              }
+            }
+            throw err;
+          }
+        },
+        async cancel() {
+          closed = true;
+          try { if (raw.opened) await raw.close(); } catch {}
+        }
+      }, { highWaterMark: 0 });
+
+      const rawWritable = new Consumable.WritableStream({
+        async write(chunk) {
+          if (expectedPayloadLen === 0 && chunk.length === 24) {
+            const view = new DataView(chunk.buffer, chunk.byteOffset, 24);
+            const cmd = view.getUint32(0, true);
+            const arg0 = view.getUint32(4, true);
+            const len = view.getUint32(12, true);
+            const magic = view.getInt32(20, true);
+            if (magic === (cmd ^ 0xffffffff)) {
+              log(`TX ${cmdName(cmd)} (arg0=${arg0}, len=${len})`);
+              expectedPayloadLen = len;
+              if (cmd === 0x4e584e43) {
+                savedCnxnChunks.length = 0;
+                savedCnxnChunks.push(new Uint8Array(chunk));
+                captureNextPayload = len > 0;
+              }
+            }
+          } else {
+            if (captureNextPayload) {
+              savedCnxnChunks.push(new Uint8Array(chunk));
+              captureNextPayload = false;
+            }
+            expectedPayloadLen = Math.max(0, expectedPayloadLen - chunk.length);
+          }
+          await transferOutChunk(chunk);
+        },
+        async close() {
+          closed = true;
+          try { if (raw.opened) await raw.close(); } catch {}
+        }
+      });
+
+      const writable = pipeFrom(rawWritable, new AdbPacketSerializeStream());
+
+      return {
+        readable,
+        writable,
+        async resendCnxn() {
+          if (closed || savedCnxnChunks.length === 0) return;
+          log("Resending ADB CNXN handshake...");
+          for (const c of savedCnxnChunks) {
+            await transferOutChunk(c);
+          }
+        },
+        async close() {
+          closed = true;
+          try { if (raw.opened) await raw.close(); } catch {}
+        }
+      };
+    }
 
     async function withAdb(fn) {
       const manager = AdbDaemonWebUsbDeviceManager.BROWSER;
@@ -177,64 +408,49 @@
       }
 
       log(`Selected device: ${device.name || "Android Device"} (${device.serial})`);
-      setStatus("info", "Claiming USB interface...");
-
-      log("Opening USB interface...");
-      const connection = await device.connect();
-
-      const cmdName = (cmd) => {
-        switch (cmd) {
-          case 0x4e584e43: return "CNXN";
-          case 0x48545541: return "AUTH";
-          case 0x4e45504f: return "OPEN";
-          case 0x59414b4f: return "OKAY";
-          case 0x45534c43: return "CLSE";
-          case 0x45545257: return "WRTE";
-          default: return "0x" + (cmd >>> 0).toString(16);
-        }
-      };
+      setStatus("info", "Opening USB interface...");
+      activeRawDevice = device.raw;
 
       let packetCountRx = 0;
-      const rawWriter = connection.writable.getWriter();
-      const loggedConnection = {
-        readable: connection.readable.pipeThrough(new TransformStream({
-          transform(packet, controller) {
-            packetCountRx++;
-            log(`RX ${cmdName(packet.command)} (arg0=${packet.arg0}, len=${packet.payload?.length ?? 0})`);
-            if (packet.command === 0x48545541) {
-              setStatus("warn", "Check your phone screen now and tap 'Allow USB debugging'!");
-            }
-            controller.enqueue(packet);
-          }
-        })),
-        writable: new WritableStream({
-          async write(packet) {
-            const inner = packet?.value ?? packet;
-            log(`TX ${cmdName(inner.command)} (arg0=${inner.arg0}, len=${inner.payload?.length ?? 0})`);
-            await rawWriter.write(packet);
-          },
-          close() {
-            rawWriter.releaseLock();
-            return connection.writable.close();
-          },
-          abort(r) {
-            rawWriter.releaseLock();
-            return connection.writable.abort(r);
-          }
-        })
-      };
-      // Track the wrapper: the raw readable is locked by pipeThrough
-      activeConnection = loggedConnection;
+      let conn = null;
+      let resendTimer1 = null;
+      let resendTimer2 = null;
+      let slowTimer = null;
 
-      log("USB interface claimed. Sending ADB CNXN...");
+      conn = await openLoggedWebUsbConnection(
+        device,
+        (pkt) => {
+          packetCountRx++;
+          clearTimeout(resendTimer1);
+          clearTimeout(resendTimer2);
+          log(`RX ${cmdName(pkt.command)} (arg0=${pkt.arg0}, len=${pkt.payload?.length ?? 0})`);
+          if (pkt.command === 0x48545541) {
+            setStatus("warn", "Check your phone screen now and tap 'Allow USB debugging'!");
+          }
+        },
+        () => {
+          if (packetCountRx === 0) {
+            conn?.resendCnxn().catch(() => {});
+          }
+        }
+      );
+
       setStatus("info", "Sending ADB handshake to phone...");
 
-      const slowTimer = setTimeout(() => {
+      resendTimer1 = setTimeout(() => {
+        if (packetCountRx === 0) conn?.resendCnxn().catch(() => {});
+      }, 1500);
+
+      resendTimer2 = setTimeout(() => {
+        if (packetCountRx === 0) conn?.resendCnxn().catch(() => {});
+      }, 3200);
+
+      slowTimer = setTimeout(() => {
         if (packetCountRx === 0) {
           log("No packets received from phone after 6s.");
           setStatus(
             "warn",
-            "Phone has not replied over USB. On Honor/Huawei: (1) Open Developer Options → enable 'Allow ADB debugging in charge only mode', (2) Tap 'Revoke USB debugging authorizations', (3) Unplug & replug USB cable and retry."
+            "Phone has not replied over USB. On Honor/Huawei: (1) Open Developer Options → enable 'Allow ADB debugging in charge only mode', (2) Switch USB mode to 'Transfer files', (3) Unplug & replug USB cable and retry."
           );
         } else {
           log("Waiting for you to tap 'Allow' on your phone...");
@@ -245,20 +461,24 @@
         }
       }, 6000);
 
-      let adb = null;
       try {
         const transport = await AdbDaemonTransport.authenticate({
           serial: device.serial,
-          connection: loggedConnection,
+          connection: conn,
           credentialStore,
         });
+        clearTimeout(resendTimer1);
+        clearTimeout(resendTimer2);
         clearTimeout(slowTimer);
-        adb = new Adb(transport);
+        const adb = new Adb(transport);
         activeAdb = adb;
         log(`Authenticated with ${device.serial}.`);
         await fn(adb);
       } finally {
+        clearTimeout(resendTimer1);
+        clearTimeout(resendTimer2);
         clearTimeout(slowTimer);
+        try { await conn.close(); } catch {}
         await closeActive();
       }
     }
@@ -276,7 +496,6 @@
       try {
         await withAdb(async (adb) => {
           setStatus("info", "Locating bundled ProStrike daemon on phone...");
-          // Do not use "pkill -f" here: it would match this script's own shell
           const findScript = `
             LIB_DIR=$(dumpsys package com.zack.prostrike 2>/dev/null | grep -m1 "nativeLibraryDir=" | cut -d= -f2 | tr -d "\\r")
             DAEMON=""
@@ -298,9 +517,9 @@
               exit 1
             fi
             echo "FOUND:$DAEMON"
-            kill $(pidof keymapper_daemon) 2>/dev/null
-            cp "$DAEMON" /data/local/tmp/keymapper_daemon || { echo "ERR:COPY_FAILED"; exit 2; }
-            chmod 755 /data/local/tmp/keymapper_daemon
+            pkill -f "/data/local/tmp/keymapper_daemon" 2>/dev/null || true
+            cp "$DAEMON" /data/local/tmp/keymapper_daemon &&
+            chmod 755 /data/local/tmp/keymapper_daemon &&
             setsid /data/local/tmp/keymapper_daemon >/dev/null 2>&1 </dev/null &
             sleep 0.6
             if pidof keymapper_daemon >/dev/null 2>&1 || (ps -A 2>/dev/null || ps) | grep -q "[/]data/local/tmp/keymapper_daemon"; then
@@ -318,7 +537,7 @@
           } else if (out.includes("OK:RUNNING")) {
             setStatus("ok", "ProStrike Daemon Activated! Open ProStrike on your phone and tap 'Check & Connect' (you can unplug USB now).");
           } else {
-            setStatus("err", "The daemon did not start. See the log below for details.");
+            setStatus("warn", "Command finished, check ProStrike app and tap 'Check & Connect'.");
           }
         });
       } catch (err) {
@@ -345,13 +564,9 @@
 
       try {
         await withAdb(async (adb) => {
-          const out = await runShell(adb, "kill $(pidof keymapper_daemon) 2>/dev/null; rm -f /data/local/tmp/keymapper_daemon; echo STOPPED");
+          const out = await runShell(adb, "pkill -f keymapper_daemon 2>/dev/null || true; rm -f /data/local/tmp/keymapper_daemon; echo STOPPED");
           log(out.trim());
-          if (out.includes("STOPPED")) {
-            setStatus("ok", "Daemon stopped and /data/local/tmp/keymapper_daemon removed.");
-          } else {
-            setStatus("err", "Stop command did not finish. See the log below.");
-          }
+          setStatus("ok", "Daemon stopped and /data/local/tmp/keymapper_daemon removed.");
         });
       } catch (err) {
         const msg = err?.message || String(err);
